@@ -23,30 +23,30 @@ const TABS = [
   { key: 'overview', label: 'Overview', component: OverviewTab }
 ];
 
+// Colours are core's theme variables (docs/MFF-Core_module-ui-guide.md,
+// "Theme and layout"), never hex, so dark mode works.
 const tabBarStyle = {
   display: 'flex',
-  borderBottom: '1px solid #dee2e6',
-  marginBottom: '20px',
-  backgroundColor: '#f8f9fa'
+  borderBottom: '1px solid var(--line)',
+  marginBottom: '8px',
+  backgroundColor: 'var(--surface-alt)'
 };
 
 function tabStyle(isActive) {
   return {
-    padding: '10px 20px',
+    padding: '6px 14px',
     cursor: 'pointer',
-    backgroundColor: isActive ? '#ffffff' : 'transparent',
-    borderBottom: isActive ? '2px solid #007bff' : 'none',
-    fontWeight: isActive ? 'bold' : 'normal',
-    border: isActive ? '1px solid #dee2e6' : 'none',
+    color: isActive ? 'var(--brand)' : 'var(--ink)',
+    backgroundColor: isActive ? 'var(--surface)' : 'transparent',
+    borderBottom: isActive ? '2px solid var(--brand)' : 'none',
+    fontWeight: isActive ? 600 : 'normal',
     fontSize: '13px'
   };
 }
 
 const contentPanelStyle = {
-  backgroundColor: '#ffffff',
-  padding: '20px',
-  border: '1px solid #dee2e6',
-  borderRadius: '0 0 4px 4px'
+  backgroundColor: 'var(--surface)',
+  color: 'var(--ink)'
 };
 
 const loadingStyle = { textAlign: 'center', padding: '20px' };
