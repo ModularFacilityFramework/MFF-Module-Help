@@ -1,5 +1,5 @@
 // Shared parts of the two CryoEM reference sections.
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from './ui';
 
 // Loads a list and saves or deletes its entries; `draft` is the form being

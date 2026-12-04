@@ -20,7 +20,8 @@ module.exports = function buildRouter(coreApi) {
   const idOf = req => (/^\d{1,15}$/.test(req.params.id) ? Number(req.params.id) : 0);
 
   router.get('/articles', authenticateToken, handle(async (req, res) => {
-    res.json(await articles.list(pool, { staff: await seesStaff(req), q: req.query.q || '' }));
+    const rows = await articles.list(pool, { staff: await seesStaff(req), q: req.query.q || '' });
+    res.json(rows.map(({ body, ...row }) => row)); // the list carries no text
   }));
 
   router.get('/articles/:id', authenticateToken, handle(async (req, res) => {

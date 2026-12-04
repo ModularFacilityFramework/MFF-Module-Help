@@ -1,15 +1,15 @@
-// Reading: an index per module of the staff-written articles, a search, and
-// the article itself with its feedback buttons.
+// The central help page: one search over all help (core's help pages and the
+// staff-written articles), an index per module, and the article itself with its
+// feedback buttons. Help pages open in core's help panel.
 import React, { useEffect, useState } from 'react';
-import ArticleText from './ArticleText';
+import HelpPages from './HelpPages';
 import PageFeedback from './PageFeedback';
 import {
   CATEGORY_LABELS, wrapperStyle, tableStyle, theadStyle, thStyle, tdStyle, toolbarStyle, inputStyle, buttonStyle,
-  linkButtonStyle, mutedStyle, Loading, Empty, ErrorText, errorMessage
+  linkButtonStyle, mutedStyle, Loading, Empty, ErrorText, errorMessage, ArticleText, GENERAL
 } from './ui';
 
 const ALL = '';
-const GENERAL = '-'; // articles tagged with no module
 const NoHelp = () => null;
 const isArticleId = value => value === null || Number.isInteger(value);
 const isText = value => typeof value === 'string';
@@ -44,7 +44,7 @@ function Article({ coreApi, id, moduleLabel, onClose, onGone }) {
             {CATEGORY_LABELS[article.category]} · {article.modules.map(moduleLabel).join(', ') || 'General'} · Updated {dates.formatDate(article.updated_at)}
             {article.audience === 'staff' && ' · Staff only'}
           </p>
-          <ArticleText text={article.body} />
+          <ArticleText coreApi={coreApi} text={article.body} />
           <PageFeedback coreApi={coreApi} module="help" page={`article-${article.id}`} />
         </article>
       )}
@@ -63,6 +63,7 @@ function ReadTab({ coreApi }) {
   const [articles, setArticles] = useState(null); // everything, for the index
   const [found, setFound] = useState(null); // ids matching the search
   const [names, setNames] = useState({});
+  const [helpModules, setHelpModules] = useState([]); // modules with help pages
   const [error, setError] = useState('');
 
   // Reload when coming back from an article, so the list is current.
@@ -80,6 +81,12 @@ function ReadTab({ coreApi }) {
   }, [api]);
 
   useEffect(() => {
+    api.get('/user-help')
+      .then(res => setHelpModules(res.data.modules))
+      .catch(() => {}); // an older core has no help pages to list
+  }, [api]);
+
+  useEffect(() => {
     if (!search.trim()) { setFound(null); return undefined; }
     let live = true;
     const wait = setTimeout(() => {
@@ -90,16 +97,18 @@ function ReadTab({ coreApi }) {
     return () => { live = false; clearTimeout(wait); };
   }, [api, search]);
 
-  const moduleLabel = id => names[id] || id;
-  const inModule = (a, id) => id === ALL || (id === GENERAL ? a.modules.length === 0 : a.modules.includes(id));
+  const moduleLabel = id => (id === GENERAL ? 'General' : names[id] || id);
+  // An article with no module is general, as one tagged "core" is.
+  const inModule = (a, id) => id === ALL || a.modules.includes(id) || (id === GENERAL && a.modules.length === 0);
   const index = [
-    { id: ALL, label: 'All articles' },
+    { id: ALL, label: 'Everything' },
     { id: GENERAL, label: 'General' },
-    ...[...new Set((articles || []).flatMap(a => a.modules))]
+    ...[...new Set([...helpModules, ...(articles || []).flatMap(a => a.modules)])]
+      .filter(id => id !== GENERAL)
       .map(id => ({ id, label: moduleLabel(id) }))
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }))
   ];
-  // A remembered module with no article left falls back to all of them.
+  // A remembered module that is no longer listed falls back to everything.
   const current = index.some(m => m.id === moduleId) ? moduleId : ALL;
   const shown = (articles || []).filter(a => inModule(a, current) && (!search.trim() || !found || found.has(a.id)));
 
@@ -121,8 +130,8 @@ function ReadTab({ coreApi }) {
   return (
     <div>
       <div style={toolbarStyle}>
-        <input type="search" style={{ ...inputStyle, width: '24em', maxWidth: '100%' }} aria-label="Search the articles"
-          placeholder="Search the articles" value={search} onChange={e => setSearch(e.target.value)} />
+        <input type="search" style={{ ...inputStyle, width: '24em', maxWidth: '100%' }} aria-label="Search all help"
+          placeholder="Search all help" value={search} onChange={e => setSearch(e.target.value)} />
         <HelpTip module="help" tab="read" tipKey="search" />
         <HelpIcon module="help" page="read" label="Finding help" />
       </div>
@@ -132,11 +141,13 @@ function ReadTab({ coreApi }) {
           {index.map(m => (
             <button type="button" key={m.id} aria-current={m.id === current} onClick={() => setModuleId(m.id)}
               style={{ ...linkButtonStyle, display: 'block', padding: '4px 8px', width: '100%', fontWeight: m.id === current ? 600 : 'normal' }}>
-              {m.label} ({(articles || []).filter(a => inModule(a, m.id)).length})
+              {m.label}
             </button>
           ))}
         </nav>
         <div style={{ flex: 1, minWidth: '20em' }}>
+          <HelpPages coreApi={coreApi} query={search} moduleId={current} moduleLabel={moduleLabel} />
+          <h3 style={{ fontSize: '14px', margin: '0 0 8px' }}>Articles ({shown.length})</h3>
           {shown.length === 0 ? <Empty>{search.trim() ? 'No article matches your search.' : 'No articles here yet.'}</Empty> : (
             <div style={wrapperStyle}>
               <table style={tableStyle}>

@@ -37,22 +37,30 @@ async function withModules(pool, rows) {
   return rows.map(row => ({ ...row, modules: links.filter(l => l.article_id === row.id).map(l => l.module_id) }));
 }
 
-// All articles this reader may see. `q` matches every word in title or text.
-async function list(pool, { staff, q = '', withBody = false }) {
-  const where = [];
-  const params = [];
-  if (!staff) where.push("audience = 'all'");
-  for (const word of String(q).split(/\s+/).filter(Boolean).slice(0, 8)) {
-    const like = `%${word.replace(/[\\%_]/g, '\\$&')}%`;
-    where.push('(title LIKE ? OR body LIKE ?)');
-    params.push(like, like);
-  }
+// Text between "<!-- staff -->" and "<!-- /staff -->" lines is for staff, as in
+// help files. An unclosed block hides the rest.
+function withoutStaffText(body) {
+  let hidden = false;
+  return body.split('\n').filter(line => {
+    const mark = line.trim();
+    if (mark === '<!-- staff -->') { hidden = true; return false; }
+    if (mark === '<!-- /staff -->') { hidden = false; return false; }
+    return !hidden;
+  }).join('\n');
+}
+
+// All articles this reader may see, with their text. `q` keeps those where
+// every word is in the title or in the text this reader may see.
+async function list(pool, { staff, q = '' }) {
   const rows = await pool.query(
-    `SELECT id, title, category, audience, version, updated_at${withBody ? ', body' : ''} FROM help_articles
-     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY title, id`,
-    params
+    `SELECT id, title, body, category, audience, version, updated_at FROM help_articles
+     ${staff ? '' : "WHERE audience = 'all'"} ORDER BY title, id`
   );
-  return withModules(pool, rows);
+  const words = String(q).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  const found = rows
+    .map(row => (staff ? row : { ...row, body: withoutStaffText(row.body) }))
+    .filter(row => words.every(word => `${row.title}\n${row.body}`.toLowerCase().includes(word)));
+  return withModules(pool, found);
 }
 
 async function get(pool, id, { staff }) {
@@ -61,7 +69,8 @@ async function get(pool, id, { staff }) {
     [id]
   );
   if (rows.length === 0 || (!staff && rows[0].audience !== 'all')) return null;
-  return (await withModules(pool, [rows[0]]))[0];
+  const row = staff ? rows[0] : { ...rows[0], body: withoutStaffText(rows[0].body) };
+  return (await withModules(pool, [row]))[0];
 }
 
 async function transaction(pool, work) {

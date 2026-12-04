@@ -4,6 +4,7 @@
 const express = require('express');
 const manifest = require('../module.manifest.json');
 const createModulePool = require('./config/database');
+const registerHelpProvider = require('./lib/helpProvider');
 const buildArticleRouter = require('./routes/articleRoutes');
 const buildFeedbackRouter = require('./routes/feedbackRoutes');
 const buildCryoemRouter = require('./routes/cryoemRoutes');
@@ -11,6 +12,7 @@ const buildCryoemRouter = require('./routes/cryoemRoutes');
 module.exports = function register(coreApi) {
   // backend/index.js shadows coreApi.pool with this module's own pool.
   const moduleApi = { ...coreApi, pool: createModulePool(coreApi.getModuleConfig()) };
+  registerHelpProvider(coreApi, moduleApi);
   const router = express.Router();
   router.use(buildArticleRouter(moduleApi));
   router.use(buildFeedbackRouter(moduleApi));

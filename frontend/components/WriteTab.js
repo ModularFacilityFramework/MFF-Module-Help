@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   CATEGORY_LABELS, AUDIENCE_LABELS, wrapperStyle, tableStyle, theadStyle, thStyle, tdStyle, toolbarStyle, inputStyle,
-  primaryButtonStyle, buttonStyle, dangerButtonStyle, linkButtonStyle, mutedStyle, Loading, Empty, ErrorText, errorMessage
+  primaryButtonStyle, buttonStyle, dangerButtonStyle, linkButtonStyle, mutedStyle, Loading, Empty, ErrorText, errorMessage, ArticleText
 } from './ui';
 
 const MAX_BODY = 40000;
@@ -25,6 +25,10 @@ function WriteTab({ coreApi }) {
   const [draft, setDraft, resetDraft] = usePageState('help.write.draft', null, isDraft);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = usePageState('help.write.preview', false, value => typeof value === 'boolean');
+
+  // Core caches the help; ask it to show a change at once.
+  const changed = useCallback(() => coreApi.refreshHelp?.(), [coreApi]);
 
   const load = useCallback(() => api.get('/help/articles')
     .then(res => setArticles(res.data))
@@ -74,7 +78,7 @@ function WriteTab({ coreApi }) {
     setError('');
     const request = draft.id ? api.put(`/help/articles/${draft.id}`, draft) : api.post('/help/articles', draft);
     request
-      .then(() => { resetDraft(); return load(); })
+      .then(() => { resetDraft(); changed(); return load(); })
       .catch(err => setError(errorMessage(err)))
       .finally(() => setSaving(false));
   }
@@ -83,7 +87,7 @@ function WriteTab({ coreApi }) {
     if (!window.confirm(`Delete "${article.title}"? This cannot be undone.`)) return;
     setError('');
     api.delete(`/help/articles/${article.id}`)
-      .then(() => { if (draft?.id === article.id) resetDraft(); return load(); })
+      .then(() => { if (draft?.id === article.id) resetDraft(); changed(); return load(); })
       .catch(err => setError(errorMessage(err)));
   }
 
@@ -133,7 +137,13 @@ function WriteTab({ coreApi }) {
             Headings start with ##, list items with - or 1., bold is **like this**. {draft.body.length} of {MAX_BODY} characters.
             Your text is kept until you save or discard it.
           </p>
+          {preview && (
+            <div style={{ border: '1px solid var(--line)', borderRadius: '4px', padding: '8px 12px', marginBottom: '8px' }}>
+              <ArticleText coreApi={coreApi} text={draft.body} />
+            </div>
+          )}
           <button type="submit" style={primaryButtonStyle} disabled={saving}>{saving ? 'Saving...' : 'Save article'}</button>{' '}
+          <button type="button" style={buttonStyle} aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? 'Hide preview' : 'Preview'}</button>{' '}
           <button type="button" style={buttonStyle} disabled={saving} onClick={() => { if (confirmReplace()) resetDraft(); }}>Discard</button>
         </form>
       )}
