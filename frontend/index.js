@@ -3,17 +3,9 @@
 // docs/MFF-Core_module-core-api.md for the full coreApi contract. This file is the ONLY place
 // this module's frontend talks to core.
 //
-// registerDashboardTab and registerMenuPage are independent, not exclusive -
-// a module may use either or both:
-//   - registerDashboardTab: embeds as an extra tab inside the existing
-//     Dashboard tab bar. Good for something small/contextual.
-//   - registerMenuPage: gets its own standalone page, reached via a button in
-//     the left-hand sidebar and its own route. Good for a module with enough
-//     of its own UI to deserve a full page.
-// This template registers both, pointed at the same Dashboard component
-// (see frontend/components/Dashboard.js - the module's own tab bar,
-// styled per docs/MFF-Core_module-ui-guide.md), so both wiring paths are exercised.
-// Delete whichever this module doesn't need.
+// The Dashboard tab and the left-menu entry are one page: both calls below take
+// the same label and the same component, and core shows them as one. The menu
+// page is kept for its path, which this module's notifications link to.
 //
 // `position` below is NOT part of coreApi today - registerDashboardTab only
 // reads {key, label, component}, so this field is currently a no-op. It's
@@ -26,11 +18,13 @@ import Dashboard from './components/Dashboard';
 import manifest from '../module.manifest.json';
 
 export function register(coreApi) {
+  const Page = () => <Dashboard coreApi={coreApi} />;
+
   coreApi.registerDashboardTab(manifest.id, {
     key: manifest.id,
     label: manifest.label,
     icon: '?', // older cores ignore it
-    component: () => <Dashboard coreApi={coreApi} />,
+    component: Page,
     position: 11 // placeholder - see comment above; real value depends on core's published numbers
   });
 
@@ -39,6 +33,6 @@ export function register(coreApi) {
     label: manifest.label,
     icon: '?', // older cores ignore it
     path: `/${manifest.id}`,
-    component: () => <Dashboard coreApi={coreApi} />
+    component: Page
   });
 }
