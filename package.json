@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "express": "^5.1.0",
-    "mariadb": "^3.4.2"
+    "mariadb": "^3.5.5"
   },
   "devDependencies": {
     "axios": "^1.12.2",
@@ -36,5 +36,8 @@
     "react-router-dom": {
       "optional": true
     }
+  },
+  "overrides": {
+    "qs": "^6.17.1"
   }
 }

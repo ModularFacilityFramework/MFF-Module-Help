@@ -7,14 +7,30 @@ const STAFF_ROLES = ['developer', 'administrator', 'facility_manager', 'facility
 const MAX_TITLE = 200;
 // Small enough for an unsaved draft to fit in core's page state (64 KB).
 const MAX_BODY = 40000; // characters
+const MAX_MODULES = 100;
 const MODULE_ID = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 
 const isStaff = user => (user.roles || []).some(role => STAFF_ROLES.includes(role));
 
+const STAFF_MARK = /<!--\s*(\/?)\s*staff\s*-->/i;
+
+// Rewrites the staff markers to the exact form that hides text; null when one
+// shares its line with other text, which would then not be hidden.
+function tidyStaffMarks(body) {
+  const lines = body.split('\n').map(line => {
+    const mark = STAFF_MARK.exec(line);
+    if (!mark) return line;
+    return mark[0] === line.trim() ? `<!-- ${mark[1]}staff -->` : null;
+  });
+  return lines.includes(null) ? null : lines.join('\n');
+}
+
 // Returns { error } or the cleaned article.
 function readInput(input = {}) {
   const title = String(input.title || '').trim();
-  const body = String(input.body || '').replace(/\r\n/g, '\n').trim();
+  const text = String(input.body || '').replace(/\r\n?/g, '\n').trim();
+  const body = tidyStaffMarks(text);
+  if (body === null) return { error: 'Put each staff marker alone on its own line.' };
   if (!title) return { error: 'Give the article a title.' };
   if (title.length > MAX_TITLE) return { error: `The title is longer than ${MAX_TITLE} characters.` };
   if (!body) return { error: 'The article has no text.' };
@@ -24,7 +40,7 @@ function readInput(input = {}) {
   const audience = input.audience || 'all';
   if (!AUDIENCES.includes(audience)) return { error: 'Unknown audience.' };
   const modules = [...new Set(Array.isArray(input.modules) ? input.modules.map(String) : [])];
-  if (modules.some(id => !MODULE_ID.test(id))) return { error: 'Unknown module.' };
+  if (modules.length > MAX_MODULES || modules.some(id => !MODULE_ID.test(id))) return { error: 'Unknown module.' };
   return { title, body, category, audience, modules };
 }
 

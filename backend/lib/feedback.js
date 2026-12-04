@@ -3,16 +3,39 @@
 // decides who that is); a yes/no answer is only recorded.
 const MAX_MESSAGE = 2000;
 const MAX_REPORTS_PER_HOUR = 10;
+const MAX_ANSWERS_PER_HOUR = 100;
 const NAME = /^[a-z0-9][a-z0-9_.-]{0,149}$/;
 
+// One person's messages are handled one at a time, so that requests sent
+// together cannot all pass the hourly limits.
+const queues = new Map();
+function inTurn(userId, work) {
+  const result = (queues.get(userId) || Promise.resolve()).then(work);
+  const settled = result.catch(() => {}).then(() => {
+    if (queues.get(userId) === settled) queues.delete(userId);
+  });
+  queues.set(userId, settled);
+  return result;
+}
+
 // Returns { error, status } or { ok: true }.
-async function add(coreApi, user, input = {}) {
+function add(coreApi, user, input = {}) {
+  return inTurn(user.id, () => store(coreApi, user, input));
+}
+
+async function store(coreApi, user, input) {
   const moduleId = String(input.module || '');
   const page = String(input.page || '');
   if (!NAME.test(moduleId) || moduleId.length > 64 || !NAME.test(page)) return { status: 400, error: 'Unknown help page.' };
   const { pool } = coreApi;
 
   if (typeof input.useful === 'boolean') {
+    const [{ others }] = await pool.query(
+      `SELECT COUNT(*) AS others FROM help_feedback WHERE user_id = ? AND kind IN ('useful', 'not_useful')
+       AND created_at > NOW() - INTERVAL 1 HOUR AND NOT (module_id = ? AND page = ?)`,
+      [user.id, moduleId, page]
+    );
+    if (Number(others) >= MAX_ANSWERS_PER_HOUR) return { status: 429, error: 'Too many answers in an hour. Try again later.' };
     // One answer per person and page: a new one replaces the old one.
     await pool.query(
       "DELETE FROM help_feedback WHERE user_id = ? AND module_id = ? AND page = ? AND kind IN ('useful', 'not_useful')",
