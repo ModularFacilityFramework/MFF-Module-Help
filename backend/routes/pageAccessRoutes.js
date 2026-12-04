@@ -12,6 +12,15 @@ const KNOWN_PAGES = [
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
 
+  // Who may change page access. The probe route below uses the same check, so
+  // the UI offers Save to exactly the users the PUT accepts (including core's
+  // SUPERUSER_ROLE, which the frontend cannot know).
+  const mayEdit = coreApi.checkRole(['developer', 'administrator']);
+
+  router.get('/page-access/can-save', coreApi.authenticateToken, mayEdit, (req, res) => {
+    res.json({ canSave: true });
+  });
+
   router.get('/page-access', coreApi.authenticateToken, async (req, res) => {
     const conn = await coreApi.pool.getConnection();
     try {
@@ -31,7 +40,7 @@ module.exports = function buildRouter(coreApi) {
     }
   });
 
-  router.put('/page-access', coreApi.authenticateToken, coreApi.checkRole(['developer', 'administrator']), async (req, res) => {
+  router.put('/page-access', coreApi.authenticateToken, mayEdit, async (req, res) => {
     const { access } = req.body;
     if (!access || typeof access !== 'object') return res.status(400).json({ error: 'access object is required' });
 

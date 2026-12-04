@@ -52,7 +52,7 @@ const contentPanelStyle = {
 const loadingStyle = { textAlign: 'center', padding: '20px' };
 
 function Dashboard({ coreApi }) {
-  const { api, useAuth, useRoles } = coreApi;
+  const { api, useAuth, useRoles, usePageState } = coreApi;
   const { userData } = useAuth();
   const { canManageUsers, roles: userRoles } = useRoles(userData);
 
@@ -60,7 +60,7 @@ function Dashboard({ coreApi }) {
   // (same as elsewhere in this module), everyone else only sees a tab once
   // one of their roles has been explicitly granted it there.
   const [access, setAccess] = useState(null);
-  const [activeTab, setActiveTab] = useState(null);
+  const [activeTab, setActiveTab] = usePageState('help.dashboard.tab', 'overview', ['overview', 'page-access']);
 
   useEffect(() => {
     api.get('/help/page-access')

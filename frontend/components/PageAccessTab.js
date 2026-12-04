@@ -13,32 +13,59 @@ const hintStyle = { fontSize: '12px', color: 'var(--ink)', backgroundColor: 'var
 const saveButtonStyle = { padding: '5px 10px', color: 'var(--on-chrome)', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', backgroundColor: 'var(--brand)', marginTop: '12px' };
 const savedChipStyle = { display: 'inline-block', padding: '2px 6px', margin: '0 0 0 10px', borderRadius: '3px', fontSize: '11px', color: 'var(--on-chrome)', backgroundColor: 'var(--status-ok)' };
 
+const unsavedChipStyle = { marginLeft: '10px', fontSize: '12px', color: 'var(--ink-muted)' };
+const discardButtonStyle = { padding: '5px 10px', marginLeft: '10px', marginTop: '12px', border: '1px solid var(--line)', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', backgroundColor: 'var(--surface)', color: 'var(--ink)' };
+
+// A saved draft is { pageKey: [role, ...] }, or null when there is none.
+function isDraft(value) {
+  return value === null || (typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(Array.isArray));
+}
+
 function PageAccessTab({ coreApi }) {
-  const { api, useAuth, useRoles } = coreApi;
-  const { userData } = useAuth();
-  const { canManageUsers } = useRoles(userData);
+  const { api, usePageState, useSortedRows } = coreApi;
+  const { SortHeader } = coreApi.ui;
   const [pages, setPages] = useState([]);
   const [roles, setRoles] = useState([]);
-  const [access, setAccess] = useState({});
+  const [savedAccess, setSavedAccess] = useState({});
+  const [canSave, setCanSave] = useState(false);
+  const [draft, setDraft, resetDraft] = usePageState('help.pageAccess.draft', null, isDraft);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    api.get('/help/page-access')
-      .then(res => { setPages(res.data.pages); setRoles(res.data.roles); setAccess(res.data.access); })
+    // 403 means "may look, may not change"; any other failure is a real error.
+    const askCanSave = api.get('/help/page-access/can-save')
+      .then(() => true)
+      .catch(err => { if (err.response?.status === 403) return false; throw err; });
+    Promise.all([api.get('/help/page-access'), askCanSave])
+      .then(([res, allowed]) => {
+        setPages(res.data.pages);
+        setRoles(res.data.roles);
+        setSavedAccess(res.data.access);
+        setCanSave(allowed);
+      })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, [api]);
 
+  // Unsaved ticks are kept per user until saved or discarded.
+  const unsaved = canSave && draft !== null;
+  const access = unsaved ? { ...savedAccess, ...draft } : savedAccess;
+
+  const columns = { page: page => page.label };
+  for (const role of roles) columns[`role:${role}`] = page => (access[page.key] || []).includes(role);
+  const table = useSortedRows(pages, columns, { rememberAs: 'help.pageAccess.table' });
+
   function toggleRole(pageKey, role) {
-    if (!canManageUsers) return;
+    if (!canSave) return;
     setSaved(false);
-    setAccess(prev => {
-      const current = prev[pageKey] || [];
+    setDraft(prev => {
+      const base = prev || savedAccess;
+      const current = base[pageKey] || [];
       const next = current.includes(role) ? current.filter(r => r !== role) : [...current, role];
-      return { ...prev, [pageKey]: next };
+      return { ...base, [pageKey]: next };
     });
   }
 
@@ -46,7 +73,7 @@ function PageAccessTab({ coreApi }) {
     setSaving(true);
     setError('');
     api.put('/help/page-access', { access })
-      .then(() => setSaved(true))
+      .then(() => { setSavedAccess(access); resetDraft(); setSaved(true); })
       .catch(err => setError(err.message))
       .finally(() => setSaving(false));
   }
@@ -56,17 +83,20 @@ function PageAccessTab({ coreApi }) {
 
   return (
     <div>
-      {!canManageUsers && <p style={hintStyle}>Read-only - only staff-level users in this module can change page access.</p>}
+      {!canSave && <p style={hintStyle}>Read-only - only developers and administrators can change page access.</p>}
       <div style={wrapperStyle}>
         <table style={tableStyle}>
-          <thead style={theadStyle}><tr><th style={thStyle}>Page</th>{roles.map(role => <th key={role} style={thStyle}>{role}</th>)}</tr></thead>
+          <thead style={theadStyle}><tr>
+            <SortHeader table={table} column="page" label="Page" style={thStyle}>Page</SortHeader>
+            {roles.map(role => <SortHeader key={role} table={table} column={`role:${role}`} label={role} style={thStyle}>{role}</SortHeader>)}
+          </tr></thead>
           <tbody>
-            {pages.map(page => (
+            {table.rows.map(page => (
               <tr key={page.key}>
                 <td style={tdStyle}>{page.label}</td>
                 {roles.map(role => (
                   <td key={role} style={tdStyle}>
-                    <input type="checkbox" checked={(access[page.key] || []).includes(role)} disabled={!canManageUsers} onChange={() => toggleRole(page.key, role)} />
+                    <input type="checkbox" checked={(access[page.key] || []).includes(role)} disabled={!canSave} onChange={() => toggleRole(page.key, role)} />
                   </td>
                 ))}
               </tr>
@@ -74,9 +104,11 @@ function PageAccessTab({ coreApi }) {
           </tbody>
         </table>
       </div>
-      {canManageUsers && (
+      {canSave && (
         <div>
           <button style={saveButtonStyle} onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+          {unsaved && <button style={discardButtonStyle} onClick={() => resetDraft()} disabled={saving}>Discard changes</button>}
+          {unsaved && <span style={unsavedChipStyle}>Unsaved changes</span>}
           {saved && <span style={savedChipStyle}>Saved</span>}
         </div>
       )}
