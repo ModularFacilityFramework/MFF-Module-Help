@@ -21,7 +21,11 @@ function isDraft(value) {
   return value === null || (typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(Array.isArray));
 }
 
+// Older cores have no help components.
+const NoHelpTip = ({ children }) => children || null;
+
 function PageAccessTab({ coreApi }) {
+  const HelpTip = coreApi.ui.HelpTip || NoHelpTip;
   const { api, usePageState, useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
   const [pages, setPages] = useState([]);
@@ -87,8 +91,8 @@ function PageAccessTab({ coreApi }) {
       <div style={wrapperStyle}>
         <table style={tableStyle}>
           <thead style={theadStyle}><tr>
-            <SortHeader table={table} column="page" label="Page" style={thStyle}>Page</SortHeader>
-            {roles.map(role => <SortHeader key={role} table={table} column={`role:${role}`} label={role} style={thStyle}>{role}</SortHeader>)}
+            <SortHeader table={table} column="page" label="Page" style={thStyle}><HelpTip module="help" tab="page-access" tipKey="page">Page</HelpTip></SortHeader>
+            {roles.map(role => <SortHeader key={role} table={table} column={`role:${role}`} label={role} style={thStyle}><HelpTip module="help" tab="page-access" tipKey="role">{role}</HelpTip></SortHeader>)}
           </tr></thead>
           <tbody>
             {table.rows.map(page => (
@@ -107,6 +111,7 @@ function PageAccessTab({ coreApi }) {
       {canSave && (
         <div>
           <button style={saveButtonStyle} onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+          <HelpTip module="help" tab="page-access" tipKey="save" />
           {unsaved && <button style={discardButtonStyle} onClick={() => resetDraft()} disabled={saving}>Discard changes</button>}
           {unsaved && <span style={unsavedChipStyle}>Unsaved changes</span>}
           {saved && <span style={savedChipStyle}>Saved</span>}

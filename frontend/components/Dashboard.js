@@ -44,6 +44,8 @@ function tabStyle(isActive) {
   };
 }
 
+const helpIconStyle = { alignSelf: 'center', marginLeft: '8px' };
+
 const contentPanelStyle = {
   backgroundColor: 'var(--surface)',
   color: 'var(--ink)'
@@ -51,7 +53,11 @@ const contentPanelStyle = {
 
 const loadingStyle = { textAlign: 'center', padding: '20px' };
 
+// Older cores have no help components.
+const NoHelpIcon = () => null;
+
 function Dashboard({ coreApi }) {
+  const HelpIcon = coreApi.ui?.HelpIcon || NoHelpIcon;
   const { api, useAuth, useRoles, usePageState } = coreApi;
   const { userData } = useAuth();
   const { canManageUsers, roles: userRoles } = useRoles(userData);
@@ -91,6 +97,10 @@ function Dashboard({ coreApi }) {
             {tab.label}
           </div>
         ))}
+        {/* "?" for the inner tab shown; core draws nothing while it has no page. */}
+        <span style={helpIconStyle}>
+          <HelpIcon module="help" page={currentTab.key} label={currentTab.label} />
+        </span>
       </div>
       <div style={contentPanelStyle}>
         <ActiveComponent coreApi={coreApi} />
