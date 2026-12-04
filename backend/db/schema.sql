@@ -43,3 +43,44 @@ CREATE TABLE IF NOT EXISTS help_feedback (
   handled_by BIGINT NULL DEFAULT NULL,
   KEY help_feedback_page (user_id, module_id, page)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- CryoEM reference (ported from the old app's Knowledge Base). Typed in by
+-- staff; nothing is calculated. A magnification carries one optional free tag.
+CREATE TABLE IF NOT EXISTS help_magnifications (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  magnification VARCHAR(50) NOT NULL,       -- in thousands
+  tag VARCHAR(100) NOT NULL DEFAULT '',
+  pixel_size DECIMAL(10,3) NOT NULL,        -- angstrom
+  field_of_view DECIMAL(12,2) NOT NULL,     -- nm2, as the old screen labelled it
+  total_dose DECIMAL(10,2) NOT NULL,        -- e/angstrom2
+  version INT NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS help_hole_sizes (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  magnification_id BIGINT NOT NULL,
+  hole_size DECIMAL(10,2) NOT NULL,         -- micrometre
+  shots_center INT NOT NULL,
+  movies_per_hour_center INT NOT NULL,
+  shots_sides INT NOT NULL,
+  movies_per_hour_sides INT NOT NULL,
+  CONSTRAINT help_hole_sizes_magnification FOREIGN KEY (magnification_id) REFERENCES help_magnifications (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS help_session_outcomes (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  session_date DATE NOT NULL,
+  microscope VARCHAR(100) NOT NULL,
+  eer1_pixel_size DECIMAL(10,3) NOT NULL,   -- angstrom per pixel
+  eer2_pixel_size DECIMAL(10,3) NOT NULL,   -- angstrom per pixel
+  total_dose DECIMAL(10,2) NOT NULL,        -- e/angstrom2
+  movies_kept INT NOT NULL,
+  reject_percent DECIMAL(5,2) NOT NULL,
+  movies_with_particles INT NOT NULL,
+  particles_total INT NOT NULL,
+  particles_range_min INT NOT NULL,
+  particles_range_max INT NOT NULL,
+  particles_average DECIMAL(10,2) NOT NULL,
+  resolution DECIMAL(10,3) NOT NULL,        -- angstrom
+  version INT NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

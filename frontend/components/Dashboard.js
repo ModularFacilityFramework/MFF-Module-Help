@@ -9,14 +9,16 @@
 // (Preferences/File Upload) exactly, so this stays visually native.
 //
 // Who sees what is set on core's Access page: the module itself, then the
-// "write" and "feedback" pages declared in module.manifest.json.
+// "cryoem", "write" and "feedback" pages declared in module.manifest.json.
 import React from 'react';
 import ReadTab from './ReadTab';
+import CryoemTab from './CryoemTab';
 import WriteTab from './WriteTab';
 import FeedbackTab from './FeedbackTab';
 
 const TABS = [
   { key: 'read', label: 'Read', component: ReadTab },
+  { key: 'cryoem', label: 'CryoEM reference', page: 'cryoem', component: CryoemTab },
   { key: 'write', label: 'Write articles', page: 'write', component: WriteTab },
   { key: 'feedback', label: 'Feedback', page: 'feedback', component: FeedbackTab }
 ];
