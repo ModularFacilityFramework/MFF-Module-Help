@@ -56,6 +56,7 @@ function ReadTab({ coreApi }) {
   const { api, usePageState, useSortedRows, dates } = coreApi;
   const { SortHeader } = coreApi.ui;
   const HelpIcon = coreApi.ui.HelpIcon || NoHelp;
+  const HelpTip = coreApi.ui.HelpTip || NoHelp;
   const [search, setSearch] = usePageState('help.read.search', '', isText);
   const [moduleId, setModuleId] = usePageState('help.read.module', ALL, isText);
   const [openId, setOpenId] = usePageState('help.read.article', null, isArticleId);
@@ -122,6 +123,7 @@ function ReadTab({ coreApi }) {
       <div style={toolbarStyle}>
         <input type="search" style={{ ...inputStyle, width: '24em', maxWidth: '100%' }} aria-label="Search the articles"
           placeholder="Search the articles" value={search} onChange={e => setSearch(e.target.value)} />
+        <HelpTip module="help" tab="read" tipKey="search" />
         <HelpIcon module="help" page="read" label="Finding help" />
       </div>
       <ErrorText>{error}</ErrorText>

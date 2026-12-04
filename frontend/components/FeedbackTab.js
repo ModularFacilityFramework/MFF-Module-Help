@@ -13,6 +13,7 @@ function FeedbackTab({ coreApi }) {
   const { api, usePageState, useSortedRows, dates } = coreApi;
   const { SortHeader } = coreApi.ui;
   const HelpIcon = coreApi.ui.HelpIcon || NoHelp;
+  const HelpTip = coreApi.ui.HelpTip || NoHelp;
   const [rows, setRows] = useState(null);
   const [filter, setFilter] = usePageState('help.feedback.filter', 'open', Object.keys(FILTERS));
   const [error, setError] = useState('');
@@ -49,6 +50,7 @@ function FeedbackTab({ coreApi }) {
             {Object.entries(FILTERS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
+        <HelpTip module="help" tab="feedback" tipKey="show" />
         <HelpIcon module="help" page="feedback" label="Feedback" />
       </div>
       <ErrorText>{error}</ErrorText>

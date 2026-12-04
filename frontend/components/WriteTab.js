@@ -18,6 +18,8 @@ function WriteTab({ coreApi }) {
   const { api, usePageState, useSortedRows, dates } = coreApi;
   const { SortHeader } = coreApi.ui;
   const HelpIcon = coreApi.ui.HelpIcon || NoHelp;
+  const HelpTip = coreApi.ui.HelpTip || NoHelp;
+  const tip = key => <HelpTip module="help" tab="write" tipKey={key} />;
   const [articles, setArticles] = useState(null);
   const [modules, setModules] = useState([]);
   const [draft, setDraft, resetDraft] = usePageState('help.write.draft', null, isDraft);
@@ -97,7 +99,7 @@ function WriteTab({ coreApi }) {
 
       {draft && (
         <form onSubmit={save} style={{ marginBottom: '16px' }}>
-          <label style={fieldStyle}>Title
+          <label style={fieldStyle}>Title {tip('title')}
             <input style={{ ...inputStyle, display: 'block', width: '100%' }} value={draft.title} maxLength={200} required
               onChange={e => set({ title: e.target.value })} />
           </label>
@@ -107,21 +109,23 @@ function WriteTab({ coreApi }) {
                 {Object.entries(CATEGORY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
+            {tip('kind')}
             <label>Who may read it{' '}
               <select style={inputStyle} value={draft.audience} onChange={e => set({ audience: e.target.value })}>
                 {Object.entries(AUDIENCE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
+            {tip('audience')}
           </div>
           <fieldset style={{ ...fieldStyle, border: '1px solid var(--line)', borderRadius: '4px' }}>
-            <legend>Modules it is about (none means a general article)</legend>
+            <legend>Modules it is about (none means a general article) {tip('modules')}</legend>
             {[...modules, ...draft.modules.filter(id => !modules.some(m => m.id === id)).map(id => ({ id, label: id }))].map(m => (
               <label key={m.id} style={{ marginRight: '12px', whiteSpace: 'nowrap' }}>
                 <input type="checkbox" checked={draft.modules.includes(m.id)} onChange={() => toggleModule(m.id)} /> {m.label}
               </label>
             ))}
           </fieldset>
-          <label style={fieldStyle}>Text
+          <label style={fieldStyle}>Text {tip('text')}
             <textarea style={{ ...inputStyle, display: 'block', width: '100%', minHeight: '260px', fontFamily: 'inherit' }}
               value={draft.body} maxLength={MAX_BODY} required onChange={e => set({ body: e.target.value })} />
           </label>
