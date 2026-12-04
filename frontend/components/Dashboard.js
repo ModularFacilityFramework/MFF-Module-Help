@@ -8,19 +8,17 @@
 // come from - they're not invented, they match core's own Setup tab
 // (Preferences/File Upload) exactly, so this stays visually native.
 //
-// Add a new tab here for every real page/section this module grows -
-// OverviewTab is this template's one example tab, PageAccessTab is a
-// genuinely reusable pattern (gate this module's own tabs by role), not
-// template filler - keep it as new tabs get added.
-import React, { useEffect, useState } from 'react';
-import OverviewTab from './OverviewTab';
-import PageAccessTab from './PageAccessTab';
+// Who sees what is set on core's Access page: the module itself, then the
+// "write" and "feedback" pages declared in module.manifest.json.
+import React from 'react';
+import ReadTab from './ReadTab';
+import WriteTab from './WriteTab';
+import FeedbackTab from './FeedbackTab';
 
-// 'page-access' is deliberately not in here - it's staff-only by the same
-// canManageUsers check that gates editing it in PageAccessTab.js, not
-// something the access list itself can grant/revoke.
 const TABS = [
-  { key: 'overview', label: 'Overview', component: OverviewTab }
+  { key: 'read', label: 'Read', component: ReadTab },
+  { key: 'write', label: 'Write articles', page: 'write', component: WriteTab },
+  { key: 'feedback', label: 'Feedback', page: 'feedback', component: FeedbackTab }
 ];
 
 // Colours are core's theme variables (docs/MFF-Core_module-ui-guide.md,
@@ -58,31 +56,14 @@ const NoHelpIcon = () => null;
 
 function Dashboard({ coreApi }) {
   const HelpIcon = coreApi.ui?.HelpIcon || NoHelpIcon;
-  const { api, useAuth, useRoles, usePageState } = coreApi;
-  const { userData } = useAuth();
-  const { canManageUsers, roles: userRoles } = useRoles(userData);
+  const { usePageState, useModuleAccess } = coreApi;
+  const { loading, pages } = useModuleAccess('help');
+  const [activeTab, setActiveTab] = usePageState('help.dashboard.tab', 'read', TABS.map(t => t.key));
 
-  // PageAccessTab.js writes this same config - staff always see every tab
-  // (same as elsewhere in this module), everyone else only sees a tab once
-  // one of their roles has been explicitly granted it there.
-  const [access, setAccess] = useState(null);
-  const [activeTab, setActiveTab] = usePageState('help.dashboard.tab', 'overview', ['overview', 'page-access']);
+  if (loading) return <div style={loadingStyle}>Loading...</div>;
 
-  useEffect(() => {
-    api.get('/help/page-access')
-      .then(res => setAccess(res.data.access))
-      .catch(() => setAccess({}));
-  }, [api]);
-
-  if (access === null) return <div style={loadingStyle}>Loading...</div>;
-
-  const visibleTabs = TABS.filter(
-    tab => canManageUsers || (access[tab.key] || []).some(role => userRoles.includes(role))
-  );
-  if (canManageUsers) visibleTabs.push({ key: 'page-access', label: 'Page Access', component: PageAccessTab });
-
+  const visibleTabs = TABS.filter(tab => !tab.page || pages === null || pages.includes(tab.page));
   const currentTab = visibleTabs.find(t => t.key === activeTab) || visibleTabs[0];
-  if (!currentTab) return <div style={loadingStyle}>You don't have access to any tab in this module.</div>;
   const ActiveComponent = currentTab.component;
 
   return (

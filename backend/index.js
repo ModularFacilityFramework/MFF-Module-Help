@@ -4,15 +4,15 @@
 const express = require('express');
 const manifest = require('../module.manifest.json');
 const createModulePool = require('./config/database');
-const buildExampleRouter = require('./routes/exampleRoutes');
-const buildPageAccessRouter = require('./routes/pageAccessRoutes');
+const buildArticleRouter = require('./routes/articleRoutes');
+const buildFeedbackRouter = require('./routes/feedbackRoutes');
 
 module.exports = function register(coreApi) {
   // backend/index.js shadows coreApi.pool with this module's own pool.
   const moduleApi = { ...coreApi, pool: createModulePool(coreApi.getModuleConfig()) };
   const router = express.Router();
-  router.use(buildExampleRouter(moduleApi));
-  router.use(buildPageAccessRouter(moduleApi));
+  router.use(buildArticleRouter(moduleApi));
+  router.use(buildFeedbackRouter(moduleApi));
   return {
     router,
     moduleId: manifest.id,

@@ -1,9 +1,19 @@
 {
   "id": "help",
   "label": "Help & documentation",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "tablePrefix": "help_",
   "mountPath": "/help",
   "backendEntry": "backend/index.js",
-  "frontendEntry": "frontend/index.js"
+  "frontendEntry": "frontend/index.js",
+  "pages": [
+    {
+      "key": "write",
+      "label": "Write articles"
+    },
+    {
+      "key": "feedback",
+      "label": "Read help feedback"
+    }
+  ]
 }
