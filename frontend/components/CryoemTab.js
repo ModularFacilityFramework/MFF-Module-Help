@@ -1,14 +1,12 @@
 // CryoEM reference (the old app's Knowledge Base). Each section can be folded.
-import React, { useState } from 'react';
+import React from 'react';
 import Magnifications from './Magnifications';
 import SessionOutcomes from './SessionOutcomes';
-import Tags from './Tags';
 import { buttonStyle } from './ui';
 
 const SECTIONS = [
   { key: 'magnifications', title: 'Magnification reference', component: Magnifications },
-  { key: 'sessions', title: 'Session outcomes', component: SessionOutcomes },
-  { key: 'tags', title: 'Tags', component: Tags }
+  { key: 'sessions', title: 'Session outcomes', component: SessionOutcomes }
 ];
 const isClosed = value => Array.isArray(value);
 const NoHelp = () => null;
@@ -20,9 +18,6 @@ function CryoemTab({ coreApi }) {
   const { pages } = useModuleAccess('help');
   const canWrite = pages === null || pages.includes('write');
   const [closed, setClosed] = usePageState('help.cryoem.closed', [], isClosed);
-  // Magnifications and tags show each other's data, so each tells the other.
-  const [version, setVersion] = useState(0);
-  const [changed] = useState(() => () => setVersion(v => v + 1));
 
   return (
     <div>
@@ -37,7 +32,7 @@ function CryoemTab({ coreApi }) {
               </button>
               <HelpIcon module="help" page="cryoem" anchor={key} label={title} />
             </h2>
-            {open && <Section coreApi={coreApi} canWrite={canWrite} version={version} onChanged={changed} />}
+            {open && <Section coreApi={coreApi} canWrite={canWrite} />}
           </section>
         );
       })}

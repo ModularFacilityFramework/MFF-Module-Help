@@ -2,11 +2,10 @@
 // adding, changing and deleting need "write" as well.
 const express = require('express');
 const cryoem = require('../lib/cryoem');
-const tags = require('../lib/tags');
 
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
-  const { pool, authenticateToken } = coreApi;
+  const { pool, authenticateToken, tags } = coreApi;
   const maySee = [authenticateToken, coreApi.requirePage('cryoem')];
   const mayWrite = [...maySee, coreApi.requirePage('write')];
 
@@ -26,13 +25,13 @@ module.exports = function buildRouter(coreApi) {
   ];
 
   for (const { path, table, list, read, save } of sections) {
-    router.get(path, ...maySee, handle(async (req, res) => res.json(await list(pool))));
+    router.get(path, ...maySee, handle(async (req, res) => res.json(await list(pool, tags))));
 
     const write = handle(async (req, res) => {
       const { value, error } = read(req.body);
       if (error) return res.status(400).json({ error });
       const creating = req.params.id === undefined;
-      const id = await save(pool, creating ? null : idOf(req), Number(req.body.version) || 0, value);
+      const id = await save(pool, creating ? null : idOf(req), Number(req.body.version) || 0, value, tags);
       if (id === null) return res.status(409).json({ error: 'Someone else changed or deleted this entry. Cancel and open it again.' });
       res.status(creating ? 201 : 200).json({ id });
     });
@@ -44,25 +43,6 @@ module.exports = function buildRouter(coreApi) {
       res.json({ success: true });
     }));
   }
-
-  // Tags for the magnifications. Same two checks as the rest of the reference.
-  router.get('/cryoem/tags', ...maySee, handle(async (req, res) => res.json(await tags.list(pool))));
-
-  const saveTag = handle(async (req, res) => {
-    const { name, error } = tags.readName(req.body);
-    if (error) return res.status(400).json({ error });
-    const creating = req.params.id === undefined;
-    const result = creating ? await tags.create(pool, name) : await tags.rename(pool, idOf(req), name);
-    if (result.error) return res.status(result.status).json({ error: result.error });
-    res.status(creating ? 201 : 200).json({ id: result.id });
-  });
-  router.post('/cryoem/tags', ...mayWrite, saveTag);
-  router.put('/cryoem/tags/:id', ...mayWrite, saveTag);
-
-  router.delete('/cryoem/tags/:id', ...mayWrite, handle(async (req, res) => {
-    if (!await tags.remove(pool, idOf(req))) return res.status(404).json({ error: 'This tag is not there any more.' });
-    res.json({ success: true });
-  }));
 
   return router;
 };

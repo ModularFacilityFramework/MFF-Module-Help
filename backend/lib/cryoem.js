@@ -1,6 +1,6 @@
 // CryoEM reference: the magnification table with its hole sizes, and session
-// outcomes. `pool` is this module's own database.
-const tags = require('./tags');
+// outcomes. `pool` is this module's own database; `coreTags` is core's shared
+// tags (coreApi.tags, core v0.1.307), missing on an older core.
 
 // [column, label, kind, max]. 'count' is a whole number, others have decimals.
 const MAGNIFICATION_NUMBERS = [
@@ -56,7 +56,8 @@ function readMagnification(input = {}) {
   const error = readText(input, 'magnification', 'Magnification', 50, true, value)
     || readNumbers(input, MAGNIFICATION_NUMBERS, value);
   if (error) return { error };
-  value.tag_id = Number.isInteger(Number(input.tag_id)) && Number(input.tag_id) > 0 ? Number(input.tag_id) : null;
+  const tag = Number(input.core_tag_id);
+  value.core_tag_id = Number.isInteger(tag) && tag > 0 ? tag : null;
   const rows = Array.isArray(input.holeSizes) ? input.holeSizes : [];
   // A row with nothing typed in it is left out.
   const filled = rows.filter(row => row && HOLE_NUMBERS.some(([column]) => !blank(row[column])));
@@ -86,17 +87,18 @@ function readSession(input = {}) {
   return { value };
 }
 
-const MAGNIFICATION_COLUMNS = ['magnification', 'tag_id', ...MAGNIFICATION_NUMBERS.map(s => s[0])];
+const MAGNIFICATION_COLUMNS = ['magnification', 'core_tag_id', ...MAGNIFICATION_NUMBERS.map(s => s[0])];
 const SESSION_COLUMNS = ['session_date', 'microscope', ...SESSION_NUMBERS.map(s => s[0])];
 
-async function listMagnifications(pool) {
-  const [rows, holes, names] = await Promise.all([
+async function listMagnifications(pool, coreTags) {
+  const [rows, holes] = await Promise.all([
     pool.query(`SELECT id, version, ${MAGNIFICATION_COLUMNS.join(', ')} FROM help_magnifications ORDER BY id`),
-    pool.query(`SELECT id, magnification_id, ${HOLE_NUMBERS.map(s => s[0]).join(', ')} FROM help_hole_sizes ORDER BY hole_size, id`),
-    tags.list(pool)
+    pool.query(`SELECT id, magnification_id, ${HOLE_NUMBERS.map(s => s[0]).join(', ')} FROM help_hole_sizes ORDER BY hole_size, id`)
   ]);
+  const ids = [...new Set(rows.map(r => r.core_tag_id).filter(Boolean))];
+  const names = coreTags && ids.length ? await coreTags.get(ids) : [];
   const nameOf = new Map(names.map(t => [t.id, t.name]));
-  return rows.map(row => ({ ...row, tag: nameOf.get(row.tag_id) || '', holeSizes: holes.filter(h => h.magnification_id === row.id) }));
+  return rows.map(row => ({ ...row, tag: nameOf.get(row.core_tag_id) || '', holeSizes: holes.filter(h => h.magnification_id === row.id) }));
 }
 
 function listSessions(pool) {
@@ -122,12 +124,12 @@ async function change(db, table, columns, value, id, version) {
 }
 
 // id null creates; returns the id, or null when the version no longer matches.
-async function saveMagnification(pool, id, version, value) {
+async function saveMagnification(pool, id, version, value, coreTags) {
+  // A tag deleted since the form was opened is simply no tag.
+  if (value.core_tag_id !== null && coreTags && (await coreTags.get([value.core_tag_id])).length === 0) value.core_tag_id = null;
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    // A tag deleted since the form was opened is simply no tag.
-    if (value.tag_id !== null && !await tags.exists(conn, value.tag_id)) value.tag_id = null;
     let rowId = id;
     if (id === null) {
       rowId = (await insert(conn, 'help_magnifications', MAGNIFICATION_COLUMNS, value)).insertId;

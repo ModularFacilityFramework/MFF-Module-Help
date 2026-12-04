@@ -1,5 +1,5 @@
 // The magnification table: one block per magnification, one line per hole size.
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useEntries } from './CryoemForm';
 import {
   wrapperStyle, tableStyle, theadStyle, thStyle, tdStyle, toolbarStyle, inputStyle,
@@ -27,19 +27,12 @@ const smallInput = { ...inputStyle, width: '9em' };
 // Hole columns sort a magnification by its smallest value in that column.
 const smallest = (row, column) => (row.holeSizes.length ? Math.min(...row.holeSizes.map(h => Number(h[column]))) : null);
 
-function Magnifications({ coreApi, canWrite, version, onChanged }) {
-  const { api, useSortedRows } = coreApi;
-  const { SortHeader } = coreApi.ui;
+function Magnifications({ coreApi, canWrite }) {
+  const { useSortedRows } = coreApi;
+  const { SortHeader, TagPicker } = coreApi.ui; // TagPicker: core v0.1.307
   const HelpTip = coreApi.ui.HelpTip || NoTip;
-  const form = useEntries(coreApi, '/help/cryoem/magnifications', 'help.cryoem.magnificationDraft', isDraft, onChanged);
-  const { rows, draft, load } = form;
-  const [tags, setTags] = useState([]);
-
-  // Again when a tag is added, renamed or deleted.
-  useEffect(() => {
-    api.get('/help/cryoem/tags').then(res => setTags(res.data)).catch(() => setTags([]));
-    load();
-  }, [api, load, version]);
+  const form = useEntries(coreApi, '/help/cryoem/magnifications', 'help.cryoem.magnificationDraft', isDraft);
+  const { rows, draft } = form;
 
   const columns = {
     magnification: r => r.magnification,
@@ -52,7 +45,7 @@ function Magnifications({ coreApi, canWrite, version, onChanged }) {
   if (rows === null) return <Loading />;
 
   const setHole = (i, patch) => form.set({ holeSizes: draft.holeSizes.map((h, n) => (n === i ? { ...h, ...patch } : h)) });
-  const startNew = () => form.open({ id: null, magnification: '', tag_id: null, pixel_size: '', field_of_view: '', total_dose: '', holeSizes: [emptyHole()] });
+  const startNew = () => form.open({ id: null, magnification: '', core_tag_id: null, pixel_size: '', field_of_view: '', total_dose: '', holeSizes: [emptyHole()] });
   const edit = r => form.open({ ...r, holeSizes: r.holeSizes.length ? r.holeSizes : [emptyHole()] });
   const header = (column, label) => (
     <SortHeader key={column} table={table} column={column} label={label} style={thStyle}>
@@ -75,13 +68,11 @@ function Magnifications({ coreApi, canWrite, version, onChanged }) {
             <label>Magnification (k){' '}
               <input style={smallInput} maxLength={50} required value={draft.magnification} onChange={e => form.set({ magnification: e.target.value })} />
             </label>
-            <label>Tag{' '}
-              <select style={inputStyle} value={tags.some(t => t.id === draft.tag_id) ? draft.tag_id : ''}
-                onChange={e => form.set({ tag_id: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">No tag</option>
-                {tags.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </label>
+            {TagPicker && (
+              // One tag per magnification: the last one picked wins.
+              <TagPicker label="Tag" value={draft.core_tag_id ? [draft.core_tag_id] : []}
+                onChange={ids => form.set({ core_tag_id: ids.length ? ids[ids.length - 1] : null })} />
+            )}
             {NUMBERS.map(([column, label, step]) => (
               <label key={column}>{label}{' '}{number(draft[column], v => form.set({ [column]: v }), step, label, true)}</label>
             ))}

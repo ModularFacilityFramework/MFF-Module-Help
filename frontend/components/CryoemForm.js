@@ -4,7 +4,7 @@ import { errorMessage } from './ui';
 
 // Loads a list and saves or deletes its entries; `draft` is the form being
 // filled in, kept in page state until saved or cancelled.
-export function useEntries(coreApi, path, draftKey, isDraft, onChanged) {
+export function useEntries(coreApi, path, draftKey, isDraft) {
   const { api, usePageState } = coreApi;
   const [rows, setRows] = useState(null);
   const [draft, setDraft, resetDraft] = usePageState(draftKey, null, isDraft);
@@ -19,7 +19,7 @@ export function useEntries(coreApi, path, draftKey, isDraft, onChanged) {
   const mayReplace = () => !draft || window.confirm('Discard the entry you are filling in?');
 
   return {
-    rows, draft, error, saving, load,
+    rows, draft, error, saving,
     set: patch => setDraft(prev => ({ ...prev, ...patch })),
     open(next) {
       if ((draft && next.id !== null && draft.id === next.id) || !mayReplace()) return;
@@ -33,7 +33,7 @@ export function useEntries(coreApi, path, draftKey, isDraft, onChanged) {
       setError('');
       const request = draft.id ? api.put(`${path}/${draft.id}`, draft) : api.post(path, draft);
       request
-        .then(() => { resetDraft(); onChanged?.(); return load(); })
+        .then(() => { resetDraft(); return load(); })
         .catch(err => setError(errorMessage(err)))
         .finally(() => setSaving(false));
     },
@@ -41,7 +41,7 @@ export function useEntries(coreApi, path, draftKey, isDraft, onChanged) {
       if (!window.confirm(question)) return;
       setError('');
       api.delete(`${path}/${id}`)
-        .then(() => { if (draft?.id === id) resetDraft(); onChanged?.(); return load(); })
+        .then(() => { if (draft?.id === id) resetDraft(); return load(); })
         .catch(err => setError(errorMessage(err)));
     }
   };
