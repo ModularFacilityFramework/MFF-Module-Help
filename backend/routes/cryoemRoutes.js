@@ -2,6 +2,7 @@
 // adding, changing and deleting need "write" as well.
 const express = require('express');
 const cryoem = require('../lib/cryoem');
+const tags = require('../lib/tags');
 
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
@@ -43,6 +44,25 @@ module.exports = function buildRouter(coreApi) {
       res.json({ success: true });
     }));
   }
+
+  // Tags for the magnifications. Same two checks as the rest of the reference.
+  router.get('/cryoem/tags', ...maySee, handle(async (req, res) => res.json(await tags.list(pool))));
+
+  const saveTag = handle(async (req, res) => {
+    const { name, error } = tags.readName(req.body);
+    if (error) return res.status(400).json({ error });
+    const creating = req.params.id === undefined;
+    const result = creating ? await tags.create(pool, name) : await tags.rename(pool, idOf(req), name);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    res.status(creating ? 201 : 200).json({ id: result.id });
+  });
+  router.post('/cryoem/tags', ...mayWrite, saveTag);
+  router.put('/cryoem/tags/:id', ...mayWrite, saveTag);
+
+  router.delete('/cryoem/tags/:id', ...mayWrite, handle(async (req, res) => {
+    if (!await tags.remove(pool, idOf(req))) return res.status(404).json({ error: 'This tag is not there any more.' });
+    res.json({ success: true });
+  }));
 
   return router;
 };

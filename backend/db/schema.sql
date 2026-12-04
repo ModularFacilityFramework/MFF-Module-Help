@@ -45,15 +45,23 @@ CREATE TABLE IF NOT EXISTS help_feedback (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- CryoEM reference (ported from the old app's Knowledge Base). Typed in by
--- staff; nothing is calculated. A magnification carries one optional free tag.
+-- staff; nothing is calculated. A magnification carries one optional tag,
+-- linked by id. Tags live here until core has shared tags (lib/tags.js).
+CREATE TABLE IF NOT EXISTS help_tags (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  UNIQUE KEY help_tags_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS help_magnifications (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   magnification VARCHAR(50) NOT NULL,       -- in thousands
-  tag VARCHAR(100) NOT NULL DEFAULT '',
+  tag_id BIGINT NULL DEFAULT NULL,
   pixel_size DECIMAL(10,3) NOT NULL,        -- angstrom
-  field_of_view DECIMAL(12,2) NOT NULL,     -- nm2, as the old screen labelled it
+  field_of_view DECIMAL(12,2) NOT NULL,     -- nm2 (square nanometres), as on screen
   total_dose DECIMAL(10,2) NOT NULL,        -- e/angstrom2
-  version INT NOT NULL DEFAULT 1
+  version INT NOT NULL DEFAULT 1,
+  CONSTRAINT help_magnifications_tag FOREIGN KEY (tag_id) REFERENCES help_tags (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS help_hole_sizes (
